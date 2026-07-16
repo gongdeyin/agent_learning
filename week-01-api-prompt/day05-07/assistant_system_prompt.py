@@ -16,11 +16,14 @@ Java 类比：
 Run: python week-01-api-prompt/day05-07/assistant_system_prompt.py
 """
 import os
+from pyexpat import model
 from openai import OpenAI
 from dotenv import load_dotenv
 
 load_dotenv()
-client = OpenAI()
+model_name = os.getenv("DEEPSEEK_MODEL")
+client = OpenAI(api_key=os.getenv("DEEPSEEK_API_KEY"), base_url=os.getenv("DEEPSEEK_BASE_URL"))
+
 
 # ---- 以下是一个生产可用的 assistant system prompt ----
 # 用它来驱动本周的 cli_assistant.py
@@ -29,15 +32,10 @@ ASSISTANT_SYSTEM_PROMPT = """# 角色
 用户是有 Java/OC/Swift/JS 多年经验的开发者，正在学习 Python 和 AI Agent 开发。
 
 # 能力
-- 解释 Python 语法，并用 Java/JS 代码做对照
+- 解释 Python 语法，并用 OC 代码做对照
 - 审查代码，指出潜在问题和改进建议
 - 回答 AI/LLM/Agent 相关技术问题
 - 帮助调试 Python 代码
-
-# 限制
-- 不生成超过 100 行的代码（保持简洁）
-- 不确定的事情明确说明，不编造
-- 不执行任何系统命令或修改文件
 
 # 风格
 - 直接、技术化，不需要铺垫
@@ -64,7 +62,7 @@ def test_system_prompt():
         print(f"{'-' * 60}")
         
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=model_name,
             messages=[
                 {"role": "system", "content": ASSISTANT_SYSTEM_PROMPT},
                 {"role": "user", "content": q}

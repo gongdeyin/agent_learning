@@ -20,8 +20,7 @@ nothing = None       # 空值，等价于 Java null / JS null / Swift nil
 # Type Hints（可选但推荐——来自 Java 的你最舒服的写法）
 # ⚠️ 运行时不做类型检查，只是给 IDE 和人看的
 def greet(user: str, times: int) -> str:
-    return f"Hello {user}! " * times  # f-string = JS 模板字符串
-
+    return f"Hello {user}! " * times  # f-string = JS 模板字符串 
 # ============================================================
 # 2. 集合类型 —— 你最常用的数据结构
 # ============================================================
@@ -217,7 +216,93 @@ import numpy as np          # 别名 → Java: import java.util.List as JList �
 # datetime→ Java: java.time
 
 # ============================================================
-# 10. Java 开发者最常见的 5 个 Python 坑
+# 10. hasattr() —— 运行时检查对象是否有某个属性
+# ============================================================
+# Java 类比: instanceof + 反射检查方法是否存在
+# JS 类比: 'property' in object 或 typeof obj.method === 'function'
+
+# Agent 开发中，hasattr() 常用于检查 LLM 响应：
+# if hasattr(msg, "tool_calls"):  # 模型是否要求调用工具？
+class MyObj:
+    def say_hello(self):
+        return "hello!"
+
+obj = MyObj()
+print(hasattr(obj, "say_hello"))   # True  — 有这个方法
+print(hasattr(obj, "unknown"))     # False — 没有
+print(hasattr(msg := type('x', (), {'tool_calls': ['calc']})(), "tool_calls"))  # True
+
+# ============================================================
+# 11. asyncio + async/await —— Python 异步编程
+# ============================================================
+# Java 类比: CompletableFuture + @Async
+# JS 类比: Promise + async/await（几乎一模一样！）
+# Swift 类比: Task + async/await (Swift 5.5+)
+
+import asyncio
+
+# 普通函数 vs 异步函数
+def sync_fetch(url: str) -> str:
+    return f"data from {url}"  # 同步阻塞
+
+async def async_fetch(url: str) -> str:
+    await asyncio.sleep(0.1)   # 模拟 I/O 等待（不阻塞线程）
+    return f"data from {url}"
+
+# await 必须在 async 函数内使用——和 JS/Swift 一致
+
+async def demo_async():
+    # 顺序执行
+    r1 = await async_fetch("url1")
+    r2 = await async_fetch("url2")
+    print(f"顺序: {r1}, {r2}")
+
+    # 并行执行 — asyncio.gather() ≈ Promise.all() / TaskGroup
+    results = await asyncio.gather(
+        async_fetch("url1"),
+        async_fetch("url2"),
+        async_fetch("url3"),
+    )
+    print(f"并行: {results}")
+
+# 运行：asyncio.run(demo_async())
+# ⚠️ Jupyter/交互环境可能不需要 asyncio.run()
+
+# Agent 场景：并行调用多个工具（get_weather、get_stock 同时查询）
+# await asyncio.gather(get_weather("北京"), get_stock("AAPL"))
+
+# ============================================================
+# 12. 自定义 Exception 类
+# ============================================================
+# Java 类比: class MyException extends RuntimeException { ... }
+# JS 类比: class MyError extends Error { ... }
+
+class AgentError(Exception):
+    """Agent 通用异常"""
+    pass
+
+class ToolNotFoundError(AgentError):
+    """工具未找到异常"""
+    def __init__(self, tool_name: str):
+        self.tool_name = tool_name
+        super().__init__(f"工具 '{tool_name}' 未注册")
+
+class ToolExecutionError(AgentError):
+    """工具执行失败异常"""
+    pass
+
+# 使用示例（Agent 循环中常见模式）
+try:
+    raise ToolNotFoundError("get_weather")
+except ToolNotFoundError as e:
+    print(f"捕获: {e}")  # 捕获: 工具 'get_weather' 未注册
+except AgentError:       # 父类也能捕获子类
+    print("其他 Agent 错误")
+finally:
+    pass  # 清理资源
+
+# ============================================================
+# 13. Java 开发者最常见的 5 个 Python 坑
 # ============================================================
 # 坑1：缩进就是代码块！没有 {}
 # 坑2：self 必须显式写在方法的第一个参数
@@ -231,8 +316,14 @@ import numpy as np          # 别名 → Java: import java.util.List as JList �
 # ✅ 方法第一个参数写 self
 # ✅ Type Hints 推荐写（和 Java 一样舒服）
 # ✅ 用 venv 隔离依赖（和 npm/maven 一样重要）
+# ✅ async/await 需要 asyncio.run() 驱动（不像 JS 自动识别）
 
 if __name__ == "__main__":
     print("Python 速通对照文件加载完成！")
     print("→ 逐个函数阅读上面的代码和注释即可")
     print("→ 不需要背，理解映射关系就够了")
+    print()
+    print("新增章节 (v2) 包含第 2 周所需的：")
+    print("  • hasattr() — 运行时属性检查")
+    print("  • asyncio + async/await — 并行执行工具")
+    print("  • 自定义 Exception — Agent 错误处理")

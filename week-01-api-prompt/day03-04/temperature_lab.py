@@ -15,7 +15,12 @@ from openai import OpenAI
 from dotenv import load_dotenv
 
 load_dotenv()
-client = OpenAI()
+api_key = os.getenv("DEEPSEEK_API_KEY")
+base_url = os.getenv("DEEPSEEK_BASE_URL")
+model_name = os.getenv("DEEPSEEK_MODEL")
+client = OpenAI(
+    api_key=os.getenv("DEEPSEEK_API_KEY"), 
+    base_url=os.getenv("DEEPSEEK_BASE_URL"))
 
 PROMPT = "用一句话描述春天的感觉"
 
@@ -30,7 +35,7 @@ for temp in temperatures:
     # 同一个 prompt，同一个 temperature 跑 3 次观察一致性
     for run in range(3):
         response = client.chat.completions.create(
-            model="gpt-4o-mini",
+            model=model_name,
             messages=[
                 {"role": "system", "content": "你是一个诗人"},
                 {"role": "user", "content": PROMPT}

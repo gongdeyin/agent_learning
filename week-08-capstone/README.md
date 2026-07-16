@@ -51,6 +51,34 @@ Day 7:   文档 + 演示 — README、Demo 视频、PPT
 
 ---
 
+## 🎁 可选加分项
+
+### Gradio Web UI（从第 7 周移入）
+
+如果你在基础功能完成后还有余力，可以给项目配一个 Web 界面：
+
+```bash
+# 安装 Gradio
+pip install gradio
+
+# 运行 Gradio UI（参考 week-08-capstone/gradio_ui.py）
+python gradio_ui.py
+```
+
+`gradio_ui.py` 提供了两套 UI 模板：
+1. **简单聊天界面** — `gr.ChatInterface`，3 行代码出效果
+2. **多 Tab 控制台** — 聊天 + 状态 + 配置 + 日志，四个面板
+
+只需把 `agent_reply()` 函数替换为你的真实 Agent 调用即可，其他界面代码无需改动。
+
+### 其他加分项
+- 部署到 HuggingFace Spaces（免费托管 Gradio 应用）
+- 接入 GitHub/GitLab Webhook（代码审查 Agent）
+- 添加 Docker 化部署
+- 编写评测报告和使用文档
+
+---
+
 ## 开始之前
 
 - [ ] 选择你感兴趣的选题
@@ -59,3 +87,4 @@ Day 7:   文档 + 演示 — README、Demo 视频、PPT
 - [ ] 列出所有需要的工具
 - [ ] 确定数据存储方案
 - [ ] 设定成功的标准 (什么算"做完"？)
+- [ ] （可选）参考 `gradio_ui.py` 给项目配 UI

@@ -4,12 +4,12 @@
 目标：跑通 OpenAI API，理解 system/user/assistant 三个角色的区别
 
 Run:
-    source venv/bin/activate
-    python week-01-api-prompt/day01-02/hello_llm.py
+    普通模式：python week-01-api-prompt/day01-02/hello_llm.py
+    深度思考：.env 中设 DEEPSEEK_REASONING=true 再运行
 
 前置：
-    1. 注册 OpenAI 账号，获取 API key: https://platform.openai.com/api-keys
-    2. 复制 .env.example 为 .env，填入 OPENAI_API_KEY=sk-xxx
+    1. 在 .env 中配置 DEEPSEEK_API_KEY、DEEPSEEK_BASE_URL、DEEPSEEK_MODEL
+    2. DEEPSEEK_REASONING=true 启用 deepseek-reasoner 推理链模式
 """
 import os
 from openai import OpenAI
@@ -18,12 +18,12 @@ from dotenv import load_dotenv
 load_dotenv()  # 加载 .env 文件中的环境变量
 
 # ---- Python 语法提示 ----
-# 实例化不需要 new 关键字（Java: new OpenAI() → Python: OpenAI()）
-# OpenAI() 自动从环境变量读取 OPENAI_API_KEY
-# ---- Java 类比 ----
-# 这等价于你在 Spring Boot 的 application.yml 里配置了 api.key，
-# 然后在代码里 @Value("${api.key}") 注入
-client = OpenAI()
+# os.getenv("KEY") 从 .env 读取配置，代码不硬编码敏感信息
+# 等价于 Java Spring 的 @Value("${deepseek.api-key}")
+client = OpenAI(
+    api_key=os.getenv("DEEPSEEK_API_KEY"),
+    base_url=os.getenv("DEEPSEEK_BASE_URL"),
+)
 
 # ---- Python 语法提示 ----
 # messages 是一个 list[dict]——等价于 Java 的 List<Map<String, String>>
@@ -33,53 +33,97 @@ client = OpenAI()
 # user:   用户的实际输入
 # assistant: AI 的回复 / 你手动追加的历史上下文
 
+# ---- 核心概念：messages 就是"记忆" ----
+# API 不保存历史！每次你把整个对话 history 都发过去
+# 第 1 轮：messages = [system, user_1]
+# 第 2 轮：messages = [system, user_1, assistant_1, user_2]  ← 手动追加历史
+# 第 3 轮：messages = [system, ..., assistant_2, user_3]
+# ---- Java 类比 ----
+# 就像每次请求都要传完整的 List<Message>，服务端不做任何 session 管理
+
 messages: list[dict] = [
     {
         "role": "system",
         "content": (
-            "你是一个 Python 专家。"
-            "回答时请对比 Java，帮助有 Java 经验的开发者理解 Python。"
+            "你是一个 软件架构师。"
             "保持回答简洁，不超过 200 字。"
         )
-    },
-    {
-        "role": "user",
-        "content": "解释 Python 的装饰器（decorator）"
     }
 ]
 
-# ---- Python 语法提示 ----
-# 命名参数调用的写法（类似 Swift 的 argument labels）
-# temperature: 0=完全确定，0.7=平衡，1.5=非常随机
-response = client.chat.completions.create(
-    model="gpt-4o-mini",      # 性价比最高的模型
-    messages=messages,
-    temperature=0.7,
-    max_tokens=300             # 限制回复长度
-)
-
-# ---- Python 语法提示 ----
-# response 对象是 Pydantic 模型——用 . 访问属性，等价于 Java 的 getter 链
-# response.choices[0].message.content ≈ response.getChoices().get(0).getMessage().getContent()
-answer = response.choices[0].message.content
-
-# ---- Python 语法提示 ----
-# print() = Java 的 System.out.println()
-# f-string 里的 {变量} = JS 模板字符串 `${变量}`
 print("=" * 60)
-print("🤖 AI 回复：")
-print("-" * 60)
-print(answer)
-print("-" * 60)
-print(f"模型: {response.model}")
-print(f"消耗 Token: {response.usage.total_tokens}")
-print(f"  - 输入: {response.usage.prompt_tokens}")
-print(f"  - 输出: {response.usage.completion_tokens}")
+print("🤖 多轮对话模式（输入 quit 退出）")
+print("=" * 60)
 
-# ---- 动手实验 ----
-# 读完注释中的 Java 类比后，尝试以下修改：
-# 1. 改 system prompt → 设定不同角色观察输出变化
-# 2. 改 user content → 问不同问题
-# 3. 改 temperature 0 → 1.5 → 观察确定性变化
-# 4. 换 model "gpt-4o" → 对比速度和质量
-# 5. 加 max_tokens=50 → 看回复被截断的效果
+while True:
+    # 1. 获取用户输入
+    user_input = input("\n你: ").strip()
+    if user_input.lower() == "quit":
+        print("对话结束。")
+        break
+
+    # 2. 把用户输入追加到 messages（这就是"记忆"的存储）
+    messages.append({"role": "user", "content": user_input})
+
+    # 3. 判断是否开启深度思考模式
+    reasoning_mode = os.getenv("DEEPSEEK_REASONING", "false").lower() == "true"
+    model = "deepseek-reasoner" if reasoning_mode else os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+
+    # ---- 核心概念：stream=True 逐字输出 ----
+    # 默认方式 = 等全部生成完再返回（像等整封邮件写完才发送）
+    # stream=True   = 生成一个字就发送一个字（像打字机边打边显示）
+    # ---- Java 类比 ----
+    # 默认 ≈ RestTemplate 同步请求，拿到完整 ResponseEntity
+    # stream ≈ WebClient + Flux<String>，逐条消费 Server-Sent Events
+    kwargs = {
+        "model": model,
+        "messages": messages,
+        "stream": True,                          # 关键！开启流式输出
+        "max_tokens": 2000 if reasoning_mode else 300,
+    }
+    if not reasoning_mode:
+        kwargs["temperature"] = 0.7  # reasoner 不支持 temperature
+
+    stream = client.chat.completions.create(**kwargs)
+
+    # 4. 逐块接收并实时打印（思考过程 → 最终回答）
+    reasoning_buffer = ""  # 积累思考过程
+    answer_buffer = ""     # 积累最终回答
+    in_thinking = reasoning_mode  # 是否还在思考阶段
+
+    for chunk in stream:
+        delta = chunk.choices[0].delta if chunk.choices else None
+        if not delta:
+            continue
+
+        # ---- 深度思考：先流式输出 reasoning_content ----
+        if reasoning_mode and hasattr(delta, "reasoning_content") and delta.reasoning_content:
+            if in_thinking:
+                # 首次进入思考阶段，打印表头
+                if not reasoning_buffer:
+                    print(f"\n🧠 思考过程:")
+                    print("-" * 40)
+                print(delta.reasoning_content, end="", flush=True)  # flush=True 立即显示
+                reasoning_buffer += delta.reasoning_content
+
+        # ---- 思考结束，开始最终回答 ----
+        if reasoning_mode and hasattr(delta, "content") and delta.content:
+            if in_thinking and reasoning_buffer:
+                print("\n" + "-" * 40)  # 思考结束分界线
+                print("🤖 最终回答:")
+                in_thinking = False
+            elif not in_thinking and not answer_buffer:
+                print("\n🤖: ", end="")
+            print(delta.content, end="", flush=True)
+            answer_buffer += delta.content
+
+        # ---- 普通模式：直接流式输出 ----
+        if not reasoning_mode and hasattr(delta, "content") and delta.content:
+            if not answer_buffer:
+                print("\n🤖: ", end="")
+            print(delta.content, end="", flush=True)
+            answer_buffer += delta.content
+
+    # 5. 把 AI 回复追加到 messages（用积累的文本，思考过程不入 messages）
+    messages.append({"role": "assistant", "content": answer_buffer})
+    print()  # 换行

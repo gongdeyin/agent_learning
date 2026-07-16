@@ -1,6 +1,6 @@
 """
-第1周 Day 3-4：结构化输出（强制返回 JSON）
-===========================================
+第2周 Day 1-2：结构化输出（强制返回 JSON）（Week 1 移动到 Week 2 作为前置铺垫）
+===============================================================================
 目标：让模型返回结构化 JSON，而非自由文本
 
 Java 类比：
@@ -10,9 +10,9 @@ Java 类比：
 为什么重要：
   Agent 需要解析模型的输出来做下一步决策。
   如果模型返回自由文本，你无法可靠地提取信息。
-  强制 JSON 是 Agent 可编程性的基础。
+  强制 JSON 是 Agent 可编程性的基础——也是定义 Tool Schema 的前置知识。
 
-Run: python week-01-api-prompt/day03-04/structured_output.py
+Run: python week-02-function-calling/day01-02/structured_output.py
 """
 import os
 import json  # Python 的 JSON 库 = Java 的 Jackson / Gson

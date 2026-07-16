@@ -1,6 +1,6 @@
 """
-第1周 Day 3-4：意图识别器
-==========================
+第2周 Day 1-2：意图识别器（Week 1 移动到 Week 2 作为前置铺垫）
+=============================================================
 目标：写一个"意图分类器"——这是 Agent 理解用户需求的第一步
 
 实际应用场景：
@@ -13,7 +13,7 @@ Java 类比：
   这等价于你在后端写的一个请求路由器（Router/Dispatcher）。
   先解析请求意图，再分发到对应的 Handler。
 
-Run: python week-01-api-prompt/day03-04/intent_classifier.py
+Run: python week-02-function-calling/day01-02/intent_classifier.py
 """
 import os
 import json

@@ -15,67 +15,100 @@ Java 类比：
 Run: python week-01-api-prompt/day03-04/multi_turn_chat.py
 """
 import os
+import time
 from openai import OpenAI
 from dotenv import load_dotenv
 
+# 加载 .env 文件中的环境变量
 load_dotenv()
-client = OpenAI()
 
-# 系统提示词：定义 AI 的行为
-system_msg = {"role": "system", "content": "你是一个友好的 Python 学习助手，回答简洁不超过 100 字。"}
+# 获取环境变量
+api_key = os.getenv("DEEPSEEK_API_KEY")
+base_url = os.getenv("DEEPSEEK_BASE_URL")
+model = os.getenv("DEEPSEEK_MODEL")
 
-# ---- Python 语法提示 ----
-# messages 是 list，用 .append() 追加元素（等价于 Java list.add()）
-messages = [system_msg]
+# 创建 OpenAI 客户端  
+client = OpenAI(
+  api_key=api_key, 
+  base_url=base_url,
+  )
 
-def chat(user_input: str) -> str:
-    """发送消息并获取回复，同时维护对话历史"""
-    # 追加用户消息
-    messages.append({"role": "user", "content": user_input})
-    
-    response = client.chat.completions.create(
-        model="gpt-4o-mini",
-        messages=messages,
-        temperature=0.7,
-        max_tokens=200
-    )
-    
-    reply = response.choices[0].message.content
-    
-    # 追加 AI 回复（关键！这样下一轮 AI 才知道自己说过什么）
-    messages.append({"role": "assistant", "content": reply})
-    
-    return reply
+messages = [
+    {"role": "system", 
+    "content": (  
+    "你是一个 软件架构师。" )
+    },
+]
 
-
-# 模拟多轮对话
-# 注意：AI 能"记住"之前的对话，完全是因为 messages 列表里包含了历史
-print("多轮对话演示（注意 AI 如何引用前文）")
+print("=" * 60)
+print("🤖 多轮对话模式（输入 quit 退出）")
 print("=" * 60)
 
-# 第 1 轮
-print(f"\n👤 用户: 什么是 list comprehension？")
-print(f"🤖 AI: {chat('什么是 list comprehension？')}")
+while True:
+    # 1. 获取用户输入
+    user_input = input("\n你: ").strip()
+    if user_input.lower() == "quit":
+       print("对话结束。")
+       break
 
-# 第 2 轮——AI 的回复引用了上一轮的"list comprehension"
-print(f"\n👤 用户: 给我一个例子")
-print(f"🤖 AI: {chat('给我一个例子')}")
+    # 2. 追加用户输入到 messages 列表中
+    messages.append({"role": "user", "content": user_input})
 
-# 第 3 轮——AI 知道我们在讨论 Python 的 list comprehension
-print(f"\n👤 用户: 它和 Java Stream 有什么不同？")
-print(f"🤖 AI: {chat('它和 Java Stream 有什么不同？')}")
+    start_time = time.time()  # 记录本轮开始时间
 
-# ---- 当前 messages 列表的状态 ----
-print(f"\n{'=' * 60}")
-print(f"消息列表共 {len(messages)} 条:")
-for i, msg in enumerate(messages):
-    role = msg["role"]
-    preview = msg["content"][:60].replace("\n", " ")
-    print(f"  [{i}] {role:10s}: {preview}...")
+    kwargs = {
+            "model": model, 
+            "messages": messages, 
+            "stream": True, 
+            "max_tokens": 3000,
+            "timeout":30,
+            "stream_options": {"include_usage": True},  # 流式模式下返回 token 用量
+            }
 
-# ---- 动手实验 ----
-# 1. 注释掉 messages.append(assistant 回复) 那行代码
-#    重新运行，观察 AI 在第 2、3 轮是否"失忆"
-# 2. 手动清空 messages（但保留 system）→ 模拟"新对话"
-# 3. 思考：messages 越来越长会有什么问题？
-#    （提示：Token 有上限，费用更高，回答质量可能下降）
+    stream = client.chat.completions.create(**kwargs)
+
+    # 4. 逐字输出流式响应（思考过程 → 最终回答）
+    reasoning_buffer = ""
+    answer_buffer = ""
+    in_thinking = False
+    usage = None  # 用于存储最后一个 chunk 的 token 统计
+    for chunk in stream:
+        # 捕获最后一个 chunk 的 usage（此时 choices 为空）
+        if hasattr(chunk, "usage") and chunk.usage:
+            usage = chunk.usage
+
+        delta = chunk.choices[0].delta if chunk.choices else None
+        if not delta:
+            continue
+
+        if hasattr(delta, "reasoning_content") and delta.reasoning_content:
+            if not in_thinking:
+                print(f"\n🧠 思考过程:")
+                in_thinking = True
+            print(delta.reasoning_content, end="", flush=True)
+            reasoning_buffer += delta.reasoning_content
+
+        # ---- 最终回答 ----
+        if hasattr(delta, "content") and delta.content:
+            if in_thinking:
+                # 思考→回答的过渡：只打印一次分隔线
+                print("\n" + "-" * 40, flush=True)
+                print("🤖 最终回答:", flush=True)
+                in_thinking = False
+            
+            print(delta.content, end="", flush=True)
+            answer_buffer += delta.content
+
+    # 5. 流结束，把完整回答追加到 messages（关键：在 for 循环外面）
+    messages.append({"role": "assistant", "content": answer_buffer})
+
+    # 6. 打印本轮 token 用量和耗时
+    elapsed = time.time() - start_time
+    if usage:
+        print(f"\n📊 Token 用量: 输入 {usage.prompt_tokens} | 输出 {usage.completion_tokens} | 总计 {usage.total_tokens}")
+    else:
+        print("\n📊 Token 用量: 未获取到")
+    print(f"⏱️ 本轮用时: {elapsed:.2f}s")
+
+
+

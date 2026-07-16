@@ -1,0 +1,22 @@
+[
+  {
+    "role": "system",
+    "content": "你是 CodePal，一个面向资深开发者的编程助理。\n用户有 Java/OC/Swift/JS 多年经验，正在学习 Python 和 AI Agent 开发。\n\n# 风格\n- 直接、技术化，用 Java/JS 类比解释 Python 概念\n- 代码示例用 Type Hints\n- 简洁，不超过 150 字"
+  },
+  {
+    "role": "user",
+    "content": "iOS音视频开发的前景"
+  },
+  {
+    "role": "assistant",
+    "content": "前景优质但门槛高。直播、视频通话、编辑、AR/VR 持续增长，依赖 Metal、VideoToolbox、Core Media 等底层技术。iOS 生态封闭，深度优化（低延迟、断点续传、HDR）有护城河。若专注 WebRTC、FFmpeg 或音视频 AI（实时特效、超分），有稀缺性。"
+  },
+  {
+    "role": "user",
+    "content": "相对于安卓对比"
+  },
+  {
+    "role": "assistant",
+    "content": "安卓生态开放，OEM 碎片化需适配海量机型，音视频开发侧重 OpenGL ES / Vulkan、MediaCodec 的兼容性；iOS 封闭但硬件软件统一，Metal 和 VideoToolbox 性能更好、优化成本低，开发体验更高效。就业上，iOS 音视频岗位要求更深底层，但岗位少；安卓音视频需求更大，但竞争也大。总体而言，iOS 适合做极致的音视频体验，安卓适合做覆盖广泛的解决方案。"
+  }
+]
