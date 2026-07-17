@@ -5,60 +5,60 @@
 
 Run: python week-02-function-calling/day01-02/first_tool_call.py
 """
+from openai.types.chat.chat_completion_message import ChatCompletionMessage
 import os, json
 from openai import OpenAI
 from dotenv import load_dotenv
 from tool_schema import TOOLS, TOOL_MAP
 
 load_dotenv()
-client = OpenAI()
+api_key = os.getenv("DEEPSEEK_API_KEY")
+base_url = os.getenv("DEEPSEEK_BASE_URL")
+model = os.getenv("DEEPSEEK_MODEL")
+client: OpenAI = OpenAI(api_key=api_key, base_url=base_url)
 
-def ask_with_tools(user_input: str):
-    """给模型发送消息，观察它是否请求工具调用"""
+def ask_with_tool(user_input: str):
     messages = [{"role": "user", "content": user_input}]
     
     response = client.chat.completions.create(
-        model="gpt-4o-mini",
+        model=model,
         messages=messages,
         tools=TOOLS,
         tool_choice="auto"  # 默认值：模型自己决定要不要调工具
-        # tool_choice="none" → 强制不调工具
-        # tool_choice="required" → 强制必须调工具
     )
-    
-    msg = response.choices[0].message
-    
-    # ---- 关键判断 ----
-    # hasattr() 检查对象是否有某个属性
-    # 等价于 Java 的 obj.getClass().getMethod("toolCalls") != null
-    if hasattr(msg, "tool_calls") and msg.tool_calls:
+
+    msg= response.choices[0].message
+
+    if hasattr(msg,"tool_calls") and msg.tool_calls:
         print("模型请求调用工具！")
         for tc in msg.tool_calls:
-            func_name = tc.function.name
-            func_args = json.loads(tc.function.arguments)
+            func_name=tc.function.name
+            func_args=json.loads(tc.function.arguments)
             print(f"  → 工具: {func_name}")
             print(f"  → 参数: {json.dumps(func_args, ensure_ascii=False)}")
-            
-            # 执行工具
-            func = TOOL_MAP.get(func_name)
+
+            func=TOOL_MAP.get(func_name)
             if func:
-                result = func(**func_args)  # ** 解包 dict 为关键字参数
+                result=func(**func_args)
                 print(f"  → 结果: {result}")
     else:
         print("模型直接回复（无需工具）：")
         print(f"  {msg.content}")
 
-
 if __name__ == "__main__":
-    # 测试 1：需要工具调用的问题
     print("=" * 60)
-    print("测试 1: 北京天气怎么样？")
-    ask_with_tools("北京天气怎么样？")
-    
+    print("测试 1: 成都天气怎么样？")
+    ask_with_tool("北京天气怎么样？")
+
     print(f"\n{'=' * 60}")
     print("测试 2: 计算 (15 + 7) * 3 / 2")
-    ask_with_tools("计算 (15 + 7) * 3 / 2")
-    
+    ask_with_tool("计算 (15 + 7) * 3 / 2")
+
     print(f"\n{'=' * 60}")
-    print("测试 3: 你好！")
-    ask_with_tools("你好！今天过得怎么样？")  # 不需要工具的闲聊
+    print("测试 3 你好！今天过得怎么样？")
+    ask_with_tool("你好！今天过得怎么样？")
+
+
+
+
+
