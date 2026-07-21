@@ -19,6 +19,7 @@
 # ============================================================
 
 import os
+from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langchain.agents import create_tool_calling_agent, AgentExecutor
 from langchain.tools import tool
@@ -70,15 +71,43 @@ def calculate(expression: str) -> str:
 
 # -----------------------------------------------------------
 # 2. 定义 LLM
-#    Java 类比: ChatOpenAI ≈ 一个 HTTP Client 封装，调用 OpenAI API
-#    JS 类比:   new OpenAI({ model: "gpt-4o-mini" })
+#    Java 类比: ChatOpenAI ≈ 一个 HTTP Client 封装，调用 LLM API
+#    JS 类比:   new OpenAI({ model: "..." })
+#    课程默认演示 OpenAI；若没有真实 OPENAI_API_KEY，会自动回退到
+#    .env 里的 DEEPSEEK_API_KEY (DeepSeek 兼容 OpenAI 协议)，方便直接运行。
 # -----------------------------------------------------------
 
-llm = ChatOpenAI(
-    model="gpt-4o-mini",  # 动手实验: 换成 gpt-4o、deepseek-chat 等其他模型
-    temperature=0,         # 0 = 确定性输出 (Java: fixed seed; JS: seed parameter)
-    api_key=os.getenv("OPENAI_API_KEY"),  # 从环境变量读取
-)
+load_dotenv()  # 从项目根目录的 .env 加载环境变量
+
+
+def build_llm():
+    """构造 LLM 客户端。
+
+    优先级:
+      1. OPENAI_API_KEY 是真实 Key (非占位符) -> 使用 OpenAI
+      2. 否则若设置了 DEEPSEEK_API_KEY -> 回退到 DeepSeek (OpenAI 兼容)
+      3. 都没有 -> 抛出清晰错误，提示去 .env 配置
+    """
+    openai_key = os.getenv("OPENAI_API_KEY", "")
+    deepseek_key = os.getenv("DEEPSEEK_API_KEY", "")
+    if openai_key and not openai_key.startswith("sk-your-key"):
+        # 课程主路径: 真实 OpenAI Key
+        return ChatOpenAI(model="gpt-4o-mini", temperature=0, api_key=openai_key)
+    if deepseek_key:
+        # 回退路径: DeepSeek (OpenAI 兼容协议，只需换 base_url + model)
+        return ChatOpenAI(
+            model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+            temperature=0.1,
+            streaming=True,
+            api_key=deepseek_key,
+            base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+        )
+    raise RuntimeError(
+        "缺少可用的 API Key：请在 .env 中填写 OPENAI_API_KEY 或 DEEPSEEK_API_KEY"
+    )
+
+
+llm = build_llm()
 
 # -----------------------------------------------------------
 # 3. 组织工具列表
@@ -96,17 +125,21 @@ prompt = ChatPromptTemplate.from_messages([
     ("system", "你是一个有用的助手。你可以使用工具来获取信息和执行计算。"),
     ("human", "{input}"),
     MessagesPlaceholder(variable_name="agent_scratchpad"),
-    # agent_scratchpad ≈ 草稿区，LangChain 自动填入 Thought/Action/Observation
+    # agent_scratchpad ≈ 草稿区，AgentExecutor 自动填入"中间步骤"
+    # 对 create_tool_calling_agent 来说，scratchpad 里装的是:
+    #   AIMessage(含 tool_calls) + ToolMessage(工具结果)，是消息对象而非自由文本
+    #   (老式文本 "Thought/Action/Observation" 是 create_react_agent 的做法，本教程不用)
     # Java 类比: ThreadLocal<Scratchpad> / JS 类比: closure 中的 scratchpad 变量
 ])
 
 # -----------------------------------------------------------
 # 5. 创建 Agent — 这是关键！
 #    create_tool_calling_agent 自动帮你:
-#    (a) 把工具定义注入 prompt
-#    (b) 解析 LLM 输出的 function call
-#    (c) 执行工具并反馈结果
-#    手写版你需要手动做这三步，这里一行搞定
+#    (a) 把工具定义注入 prompt (让 LLM 知道有哪些函数可调用)
+#    (b) 解析 LLM 输出的 function call (把 tool_calls 反序列化成结构化调用)
+#    注意: (c) "执行工具 + 把结果反馈给 LLM" 这一步是由下面的 AgentExecutor
+#          在循环里做的，不是 create_tool_calling_agent 本身。
+#    手写版 (week-02 react_loop.py) 你需要自己写循环做这三件事，这里拆成两步。
 # -----------------------------------------------------------
 agent = create_tool_calling_agent(llm, tools, prompt)
 
@@ -114,11 +147,12 @@ agent = create_tool_calling_agent(llm, tools, prompt)
 # 6. 创建 Executor — 运行调度器
 #    AgentExecutor ≈ Java 的 ExecutorService（线程池调度）
 #                  ≈ JS 的 event loop（循环处理任务）
-#    它内部跑一个 while 循环：
+#    它内部跑一个 while 循环 (这正是 week-02 手写 ReAct 循环的同构):
 #    while not finished:
-#        output = agent.invoke(state)   // 对应 ReAct 的 Thought + Action
-#        observation = tool.run(...)     // 对应 ReAct 的 Observation
-#        state.messages.append(...)      // 追加到历史
+#        ai_msg = agent.invoke(state)        # 调用 LLM，返回含 tool_calls 的 AIMessage
+#        if 无 tool_calls: break            # 模型认为可以直接回答 -> 结束
+#        tool_msgs = tool.run(ai_msg)        # 执行工具，生成 ToolMessage
+#        state 追加 ai_msg + tool_msgs       # 把中间步骤写回历史，进入下一轮
 # -----------------------------------------------------------
 executor = AgentExecutor(
     agent=agent,

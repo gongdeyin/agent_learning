@@ -42,6 +42,32 @@ WEATHER_TOOL = {
 }
 
 # ============================================================
+# 定义一个工具的 JSON Schema
+# ============================================================
+# 这个定义告诉模型：
+# - 有一个叫 search_internet 的函数
+# - 接收一个 location 参数（字符串，必填）
+# - 返回网络搜索的信息
+
+SEARCH_INTERNET = {
+    "type": "function",
+    "function": {
+        "name": "search_internet",
+        "description": "检索网络信息",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "keyword": {
+                    "type": "string",
+                    "description": "搜索关键字"
+                }
+            },
+            "required": ["keyword"]
+        }
+    }
+}
+
+# ============================================================
 # 第二个工具：计算器
 # ============================================================
 CALCULATOR_TOOL = {
@@ -90,15 +116,27 @@ def calculate(expression: str) -> str:
     except Exception as e:
         return f"计算错误: {e}"
 
+def search_internet(keyword: str) -> str:
+    """模拟网络搜索（实际项目中这会调用真实 API）"""
+    # 模拟数据——实际项目中替换为真实 API 调用
+    search_data = {
+        "beijing": "北京是中国的首都",
+        "shanghai": "上海是中国的经济中心",
+        "hangzhou": "杭州是浙江省的省会",
+        "Elon Musk birth date": "1971-06-28",
+        "埃隆·马斯克 出生年份": "1971年6月28日",
+    }
+    return search_data.get(keyword, f"未找到 {keyword} 的搜索结果")
 
 # ---- 工具注册表（字典分发模式 = Java 的策略模式）----
 TOOL_MAP = {
     "get_weather": get_weather,
     "calculate": calculate,
+    "search_internet": search_internet
 }
 
 # 所有工具定义的列表
-TOOLS = [WEATHER_TOOL, CALCULATOR_TOOL]
+TOOLS = [WEATHER_TOOL, CALCULATOR_TOOL,SEARCH_INTERNET]
 
 if __name__ == "__main__":
     print("工具 Schema 定义完成！")

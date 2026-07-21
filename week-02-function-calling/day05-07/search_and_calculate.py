@@ -8,6 +8,9 @@
 
 Run: python week-02-function-calling/day05-07/search_and_calculate.py
 """
+from openai._client import OpenAI
+
+
 import os, json, sys
 from openai import OpenAI
 from dotenv import load_dotenv
@@ -16,13 +19,19 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '../day01-02'))
 from tool_schema import TOOLS, TOOL_MAP
 
 load_dotenv()
-client = OpenAI()
+base_url=os.getenv("DEEPSEEK_BASE_URL")
+model=os.getenv("DEEPSEEK_MODEL")
+api_key=os.getenv("DEEPSEEK_API_KEY")
+client = OpenAI(
+    api_key=api_key,
+    base_url=base_url
+)
 
 def agent(user_input: str) -> str:
     """通用的 ReAct Agent"""
     messages = [{"role": "user", "content": user_input}]
     for i in range(8):
-        response = client.chat.completions.create(model="gpt-4o-mini", messages=messages, tools=TOOLS)
+        response = client.chat.completions.create(model=model, messages=messages, tools=TOOLS)
         msg = response.choices[0].message
         if not hasattr(msg, "tool_calls") or not msg.tool_calls:
             return msg.content
@@ -39,5 +48,5 @@ if __name__ == "__main__":
     print("=" * 60)
     print("周末检验：多步推理任务")
     print("=" * 60)
-    result = agent("假设马斯克今年 52 岁，计算他出生于哪一年")
+    result = agent("计算马斯克出生于哪一年，需要进行计算")
     print(f"\n最终回答: {result}")
