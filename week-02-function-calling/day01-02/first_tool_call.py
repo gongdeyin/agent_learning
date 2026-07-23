@@ -5,6 +5,9 @@
 
 Run: python week-02-function-calling/day01-02/first_tool_call.py
 """
+from openai.types.chat.chat_completion_message import ChatCompletionMessage
+
+
 import os, json
 from openai import OpenAI
 from dotenv import load_dotenv
@@ -26,7 +29,7 @@ def ask_with_tools(user_input: str):
         # tool_choice="required" → 强制必须调工具
     )
     
-    msg = response.choices[0].message
+    msg: ChatCompletionMessage = response.choices[0].message
     
     # ---- 关键判断 ----
     # hasattr() 检查对象是否有某个属性
