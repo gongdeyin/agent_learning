@@ -14,6 +14,7 @@
         节点 ≈ state.invoke / 边 ≈ on + target
 - 核心: 图执行 = 状态在节点间"跳转"，每次跳转都可能修改状态
 """
+from langchain_community.tools.ddg_search.tool import DuckDuckGoSearchResults
 import os
 import re
 import json
@@ -113,7 +114,7 @@ def calculate(expression: str) -> str:
 load_dotenv()
 
 # DuckDuckGoSearchResults: 返回带 URL 的搜索结果，免费，无需 API Key
-search = DuckDuckGoSearchResults(num_results=5)
+search: DuckDuckGoSearchResults = DuckDuckGoSearchResults(num_results=1)
 
 tools = [get_weather, calculate, search]
 tools_by_name={t.name:t for t in tools}
@@ -132,7 +133,7 @@ llm_with_tools=llm.bind_tools(tools)
 SYSTEM_PROMPT = """你是一个智能助手。你可以使用以下工具完成任务：
 - get_weather: 查询真实天气（数据来自 Open-Meteo 免费 API）
 - calculate: 执行数学运算
-- duckduckgo_results_json: 搜索网络获取最新信息（DuckDuckGo 搜索引擎，返回 title/link/snippet）
+- duckduckgo_results_json: 搜索网络获取最新信息，每次最多执行2个链接搜索（DuckDuckGo 搜索引擎，返回 title/link/snippet）
 用中文回答，回答要简洁准确,搜索关键信息，减少无用搜索，加快回答速度"""
 
 # 手动工具执行节点 — 打印实时进度，展示搜索 URL
@@ -295,21 +296,21 @@ def run_stream_test(graph, title: str, query: str):
 if __name__ == "__main__":
     graph = build_graph()
 
-    # 测试 1: 简单天气查询
-    run_stream_test(graph, "单次工具调用 (天气查询)", "北京天气怎么样？")
+    # # 测试 1: 简单天气查询
+    # run_stream_test(graph, "单次工具调用 (天气查询)", "北京天气怎么样？")
 
-    # 测试 2: 多步推理 (多次工具调用)
-    run_stream_test(
-        graph,
-        "多步推理",
-        "从网络搜索 北京,深圳,杭州的天气分别是多少？把深圳温度数字提取出来乘以2"
-    )
+    # # 测试 2: 多步推理 (多次工具调用)
+    # run_stream_test(
+    #     graph,
+    #     "多步推理",
+    #     "从网络搜索 北京,深圳,杭州的天气分别是多少？把深圳温度数字提取出来乘以2"
+    # )
 
     # 测试 3: 复杂搜索 + 推理
     run_stream_test(
         graph,
         "网络搜索 + 价格分析",
-        "kimi k3 的token plan 计划有哪些，结合deepseek 价格分析谁更划算"
+        "最新mac电脑的报价"
     )
 
 
