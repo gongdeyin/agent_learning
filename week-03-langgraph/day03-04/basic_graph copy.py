@@ -14,11 +14,16 @@
         节点 ≈ state.invoke / 边 ≈ on + target
 - 核心: 图执行 = 状态在节点间"跳转"，每次跳转都可能修改状态
 """
+from audioop import add
+from multiprocessing import context
+from unicodedata import name
+
 from langchain_community.tools.ddg_search.tool import DuckDuckGoSearchResults
 import os
 import re
 import json
 import ssl
+from langchain_core.messages.tool import tool_call
 from pydantic import config
 import requests
 from typing import Literal
@@ -49,7 +54,7 @@ def patched_get_random_ssl_context(verify):
     random_command(ssl_context)
     return ssl_context
 
-ddgs.http_client2._get_random_ssl_context = patched_get_random_ssl_context
+# ddgs.http_client2._get_random_ssl_context = patched_get_random_ssl_context
 
  # 复用前一天定义的状态
 
@@ -64,6 +69,24 @@ ddgs.http_client2._get_random_ssl_context = patched_get_random_ssl_context
 #    Java 类比: 实现 Tool 接口的类
 #    JS 类比:   带 schema 的 async function
 # -----------------------------------------------------------
+
+
+def pathch_get_random_ssl_content2(verify:bool):
+    import random
+    commands=[]
+    commands.append(lambda context: setattr(context,"minimum_version",ssl.TLSVersion.TLSv1_2))
+    commands.append(lambda context: setattr(context,"check_hostname",True))
+    commands.append(lambda context: setattr(context,"verify_mode",ssl.CERT_REQUIRED if verify else ssl.CERT_NONE))
+
+    if verify is False:
+        commands.append(lambda context:setattr(context,"check_hostname",False))
+        commands.append(lambda context:setattr(context,"verify_mode",ssl.CERT_NONE))
+    ssl_context=ssl.ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    rendom_command=random.choice(commands)
+    rendom_command(ssl_context)
+    return ssl_context
+
+ddgs.http_client2._get_random_ssl_context=pathch_get_random_ssl_content2
 
 @tool
 def get_weather(location: str) -> str:
@@ -292,26 +315,100 @@ def run_stream_test(graph, title: str, query: str):
         print()
     print("\n✅ 完成!\n")
 
+def run_steam_test2(graph,title:str,query:str):
+    thinking = False
+    reply_started = False
+    step = 0
+    seen_ids=set()
+
+    for msg,meta in graph.stream(
+        {
+            "messages":[HumanMessage(content=query)],
+        },
+        stream_mode="messages",
+        config={"recursion_limit":100}
+    ):
+        node=meta.get("langgraph_node","")
+        msg_id=getattr(msg,"id",id(msg))
+
+        if node=="agent":
+            content = getattr(msg,"content","") or ""
+            tool_calls=getattr(msg,"tool_calls",None)
+
+            reasoning = ""
+            additional = getattr(msg,"additional_kwargs",None) or {}
+            reasoning = additional.get("reasoning_content", "")
+
+            if reasoning:
+                if not thinking:
+                    print("🧠 思考中: ", end="", flush=True)
+                    thinking = True
+                print(reasoning, end="", flush=True)
+            if  tool_calls and msg_id not in seen_ids:
+                actual = [tc for tc in tool_calls if tc.get("name")]
+                if actual:
+                    print(f"\n actual:{actual}")
+                    if thinking:
+                        print()
+                        thinking = False
+                        step += 1
+                        print(f"\n [第{step}步] 工具调用:")
+                        for tc in actual:
+                            print(f" 🔧 {tc['name']}({json.dumps(tc.get('args', {}), ensure_ascii=False)})")
+                        reply_started = False
+
+            if content and not tool_calls:
+                if thinking:
+                    print()
+                    thinking = False
+                if not reply_started:
+                    print("🤖 回复: ", end="", flush=True)
+                    reply_started = True
+                print(content, end="", flush=True)
+
+            if tool_calls:
+                seen_ids.add(msg_id)
+
+        elif node=="tools":
+            if thinking:
+                print()
+                thinking = False
+            content = getattr(msg, "content", "")
+            name = getattr(msg, "name", "tool")
+
+            if len(content) > 500:
+                preview = content[:500]
+            else:
+                preview = content
+            if preview:
+                print(f"📋 [{name}] {preview}")
+
+    if thinking:
+        print()
+    print("\n✅ 完成!\n")   
+
+
+
 
 if __name__ == "__main__":
     graph = build_graph()
 
-    # # 测试 1: 简单天气查询
-    # run_stream_test(graph, "单次工具调用 (天气查询)", "北京天气怎么样？")
+    # 测试 1: 简单天气查询
+    run_stream_test(graph, "单次工具调用 (天气查询)", "北京天气怎么样？")
 
-    # # 测试 2: 多步推理 (多次工具调用)
-    # run_stream_test(
-    #     graph,
-    #     "多步推理",
-    #     "从网络搜索 北京,深圳,杭州的天气分别是多少？把深圳温度数字提取出来乘以2"
-    # )
-
-    # 测试 3: 复杂搜索 + 推理
+    # 测试 2: 多步推理 (多次工具调用)
     run_stream_test(
         graph,
-        "网络搜索 + 价格分析",
-        "最新mac电脑的报价"
+        "多步推理",
+        "从网络搜索 北京,深圳,杭州的天气分别是多少？把深圳温度数字提取出来乘以2"
     )
+
+    # # 测试 3: 复杂搜索 + 推理
+    # run_stream_test(
+    #     graph,
+    #     "网络搜索 + 价格分析",
+    #     "最新mac电脑的报价"
+    # )
 
 
 

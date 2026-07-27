@@ -18,8 +18,10 @@
 # 它会把普通函数包装成 LangChain 能识别的 Tool 对象
 # ============================================================
 
+from langchain_core.runnables.base import Runnable
 import os
 from pyexpat import model
+from typing import Any
 from unittest import result
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
@@ -159,7 +161,7 @@ prompt=ChatPromptTemplate.from_messages([
 #          在循环里做的，不是 create_tool_calling_agent 本身。
 #    手写版 (week-02 react_loop.py) 你需要自己写循环做这三件事，这里拆成两步。
 # -----------------------------------------------------------
-agent=create_tool_calling_agent(llm,tools,prompt)
+agent: Runnable[Any, Any]=create_tool_calling_agent(llm,tools,prompt)
 
 excutor=AgentExecutor(
     agent=agent,
