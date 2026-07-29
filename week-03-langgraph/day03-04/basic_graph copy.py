@@ -81,7 +81,7 @@ def pathch_get_random_ssl_content2(verify:bool):
     if verify is False:
         commands.append(lambda context:setattr(context,"check_hostname",False))
         commands.append(lambda context:setattr(context,"verify_mode",ssl.CERT_NONE))
-    ssl_context=ssl.ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    ssl_context=ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     rendom_command=random.choice(commands)
     rendom_command(ssl_context)
     return ssl_context
@@ -133,13 +133,38 @@ def calculate(expression: str) -> str:
         return f"{expression} = {result}"
     except Exception as e:
         return f"计算出错: {e}"
+from datetime import datetime
+import pytz
+
+@tool
+def get_current_time(timezone: str = "Asia/Shanghai") -> str:
+    """获取指定时区的当前准确日期和时间（基于系统时钟）。
+    
+    Args:
+        timezone: 时区名称，如 'Asia/Shanghai', 'America/New_York', 'Europe/London', 'Asia/Tokyo', 默认为 Asia/Shanghai
+    """
+    day_of_week = ["星期一", "星期二", "星期三", "星期四", "星期五", "星期六", "星期日"]
+    try:
+        tz = pytz.timezone(timezone)
+        now = datetime.now(tz)
+        return (f"当前时间 ({timezone}): "
+                f"{now.strftime('%Y年%m月%d日')} "
+                f"{day_of_week[now.weekday()]} "
+                f"{now.strftime('%H:%M:%S')}")
+    except Exception:
+        # 时区名称无效时降级为系统本地时间
+        now = datetime.now()
+        return (f"时区 '{timezone}' 无法识别，当前本地时间: "
+                f"{now.strftime('%Y年%m月%d日')} "
+                f"{day_of_week[now.weekday()]} "
+                f"{now.strftime('%H:%M:%S')}")
 
 load_dotenv()
 
 # DuckDuckGoSearchResults: 返回带 URL 的搜索结果，免费，无需 API Key
-search: DuckDuckGoSearchResults = DuckDuckGoSearchResults(num_results=1)
+search: DuckDuckGoSearchResults = DuckDuckGoSearchResults(num_results=5)
 
-tools = [get_weather, calculate, search]
+tools = [get_weather, calculate, search,get_current_time]
 tools_by_name={t.name:t for t in tools}
 
 llm=ChatDeepSeek(
@@ -156,6 +181,7 @@ llm_with_tools=llm.bind_tools(tools)
 SYSTEM_PROMPT = """你是一个智能助手。你可以使用以下工具完成任务：
 - get_weather: 查询真实天气（数据来自 Open-Meteo 免费 API）
 - calculate: 执行数学运算
+- get_current_time: 获取当前准确时间（按需指定时区）
 - duckduckgo_results_json: 搜索网络获取最新信息，每次最多执行2个链接搜索（DuckDuckGo 搜索引擎，返回 title/link/snippet）
 用中文回答，回答要简洁准确,搜索关键信息，减少无用搜索，加快回答速度"""
 
@@ -321,6 +347,7 @@ def run_steam_test2(graph,title:str,query:str):
     step = 0
     seen_ids=set()
 
+    stream_step=0
     for msg,meta in graph.stream(
         {
             "messages":[HumanMessage(content=query)],
@@ -347,15 +374,14 @@ def run_steam_test2(graph,title:str,query:str):
             if  tool_calls and msg_id not in seen_ids:
                 actual = [tc for tc in tool_calls if tc.get("name")]
                 if actual:
-                    print(f"\n actual:{actual}")
                     if thinking:
                         print()
                         thinking = False
-                        step += 1
-                        print(f"\n [第{step}步] 工具调用:")
-                        for tc in actual:
-                            print(f" 🔧 {tc['name']}({json.dumps(tc.get('args', {}), ensure_ascii=False)})")
-                        reply_started = False
+                    step += 1
+                    print(f"\n [第{step}步] 工具调用:")
+                    for tc in actual:
+                        print(f" 🔧 {tc['name']}({json.dumps(tc.get('args', {}), ensure_ascii=False)})")
+                    reply_started = False
 
             if content and not tool_calls:
                 if thinking:
@@ -394,21 +420,21 @@ if __name__ == "__main__":
     graph = build_graph()
 
     # 测试 1: 简单天气查询
-    run_stream_test(graph, "单次工具调用 (天气查询)", "北京天气怎么样？")
+    # run_stream_test(graph, "单次工具调用 (天气查询)", "北京天气怎么样？")
 
-    # 测试 2: 多步推理 (多次工具调用)
+    # # 测试 2: 多步推理 (多次工具调用)
+    # run_steam_test2(
+    #     graph,
+    #     "多步推理",
+    #     "从网络搜索 北京,深圳,杭州的天气分别是多少？把深圳温度数字提取出来乘以2"
+    # )
+
+    # 测试 3: 复杂搜索 + 推理
     run_stream_test(
         graph,
-        "多步推理",
-        "从网络搜索 北京,深圳,杭州的天气分别是多少？把深圳温度数字提取出来乘以2"
+        "网络搜索 + 价格分析",
+        "先查询今天的具体时间 获取今天的国内国际新闻，并且进行汇总"
     )
-
-    # # 测试 3: 复杂搜索 + 推理
-    # run_stream_test(
-    #     graph,
-    #     "网络搜索 + 价格分析",
-    #     "最新mac电脑的报价"
-    # )
 
 
 
