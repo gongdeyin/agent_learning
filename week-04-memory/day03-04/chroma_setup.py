@@ -16,10 +16,16 @@
 """
 
 import os
-import hashlib
+
+# 强制离线模式：模型已缓存在本地，禁止联网校验
+# HF_HUB_OFFLINE: 禁止 huggingface_hub 联网
+# TRANSFORMERS_OFFLINE: 禁止 transformers 库联网（sentence-transformers 底层依赖）
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
 import chromadb
 from chromadb.config import Settings
-from chromadb.api.types import EmbeddingFunction, Documents, Embeddings
+from chromadb.utils import embedding_functions
 
 # ============================================================
 # Python 语法提示:
@@ -54,16 +60,9 @@ print(f"ChromaDB 已初始化，数据目录: {os.path.abspath(PERSIST_DIR)}")
 #    语义相近的文本 → 向量在空间中距离近 (余弦相似度高)
 # -----------------------------------------------------------
 #
-# 这里用了一个完全离线的自定义 embedding，无需下载任何模型
-# 原理：对文本分词 → 每个词 hash 到 384 维向量 → 叠加归一化
-# 相同词贡献相同向量 → 文本越相似，向量越接近
-#
-# 生产环境可换成以下方案（都需要网络下载模型）：
-# 方案 A: SentenceTransformers (本地运行，推荐)
-#   from chromadb.utils import embedding_functions
-#   embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
-#       model_name="all-MiniLM-L6-v2"
-#   )
+# 方案 A: SentenceTransformers (本地运行，免费，生产推荐)
+#   all-MiniLM-L6-v2: 384维，~80MB，速度快，英文为主
+#   中文场景可换成: shibing624/text2vec-base-chinese
 # 方案 B: OpenAI (云端，需要 API key)
 #   embedding_fn = embedding_functions.OpenAIEmbeddingFunction(
 #       api_key=os.getenv("OPENAI_API_KEY"),
@@ -71,35 +70,10 @@ print(f"ChromaDB 已初始化，数据目录: {os.path.abspath(PERSIST_DIR)}")
 #   )
 # -----------------------------------------------------------
 
-class OfflineEmbedding(EmbeddingFunction):
-    """完全离线的自定义 embedding 函数。
-    
-    不依赖任何外部模型下载，适合离线环境或教学演示。
-    通过字符级 n-gram hash 将文本映射到 384 维向量空间。
-    """
-    
-    def __init__(self, dim: int = 384):
-        self.dim = dim
-    
-    def _text_to_vec(self, text: str) -> list[float]:
-        """将单段文本转为向量"""
-        vec = [0.0] * self.dim
-        # 对 2-gram（双字符组合）做 hash，让相似文本产生相似向量
-        for i in range(len(text) - 1):
-            bigram = text[i:i+2]
-            h = int(hashlib.md5(bigram.encode()).hexdigest()[:8], 16)
-            idx = h % self.dim
-            vec[idx] += 1.0
-        # 归一化，避免长文本天然得分更高
-        norm = max(sum(v * v for v in vec) ** 0.5, 1e-10)
-        return [v / norm for v in vec]
-    
-    def __call__(self, input: Documents) -> Embeddings:
-        """批量文本 → 批量向量"""
-        return [self._text_to_vec(doc) for doc in input]
-
-embedding_fn = OfflineEmbedding(dim=384)
-print(f"使用离线 Embedding (384维, 无网络依赖)")
+embedding_fn = embedding_functions.SentenceTransformerEmbeddingFunction(
+    model_name="all-MiniLM-L6-v2",
+)
+print(f"使用生产级 Embedding: all-MiniLM-L6-v2 (384维)")
 
 # -----------------------------------------------------------
 # 3. 创建 Collection — 类比关系型 DB 的 Table

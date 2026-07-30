@@ -14,10 +14,18 @@
 """
 
 import os
-from langchain_openai import ChatOpenAI
+
+# 强制离线模式：必须在所有 huggingface 相关 import 之前设置
+# HF_HUB_OFFLINE: 禁止 huggingface_hub 联网
+# TRANSFORMERS_OFFLINE: 禁止 transformers 库联网（sentence-transformers 底层依赖）
+os.environ["HF_HUB_OFFLINE"] = "1"
+os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
+from langchain_deepseek import ChatDeepSeek
+from dotenv import load_dotenv
 from langchain.tools import tool
 from langchain_core.messages import HumanMessage, SystemMessage
-from langgraph.graph import StateGraph, END
+from langgraph.graph import StateGraph, END, MessagesState
 from langgraph.prebuilt import ToolNode
 import chromadb
 from chromadb.utils import embedding_functions
@@ -131,12 +139,15 @@ def retrieve_knowledge(query: str) -> str:
 # -----------------------------------------------------------
 
 tools = [retrieve_knowledge]
+load_dotenv()
 
-llm = ChatOpenAI(
-    model="gpt-4o-mini",
-    temperature=0,
-    api_key=os.getenv("OPENAI_API_KEY"),
+llm= ChatDeepSeek(
+    model=os.getenv("DEEPSEEK_MODEL"),
+    api_key=os.getenv("DEEPSEEK_API_KEY"),
+    base_url=os.getenv("DEEPSEEK_BASE_URL"),
+    temperature=0.1,
 )
+
 llm_with_tools = llm.bind_tools(tools)
 
 SYSTEM_PROMPT = """你是一个知识渊博的学习助手。规则:
@@ -148,9 +159,12 @@ SYSTEM_PROMPT = """你是一个知识渊博的学习助手。规则:
 
 def call_model(state: dict) -> dict:
     """Agent 节点: 调用 LLM (可能会触发知识检索)。"""
-    messages = state["messages"]
-    full_messages = [SystemMessage(content=SYSTEM_PROMPT)] + list(messages)
-    response = llm_with_tools.invoke(full_messages)
+    messages = list(state["messages"])
+    # SystemMessage 只加一次：首次调用时 messages[0] 是 HumanMessage
+    # 后续调用 messages[0] 已是 SystemMessage，无需重复插入
+    if not messages or not isinstance(messages[0], SystemMessage):
+        messages.insert(0, SystemMessage(content=SYSTEM_PROMPT))
+    response = llm_with_tools.invoke(messages)
     return {"messages": [response]}
 
 
@@ -164,7 +178,7 @@ def should_continue(state: dict) -> str:
 
 def build_rag_graph():
     """构建 RAG Agent 图。"""
-    workflow = StateGraph(dict)
+    workflow = StateGraph(MessagesState)
     
     workflow.add_node("agent", call_model)
     workflow.add_node("tools", ToolNode(tools))
