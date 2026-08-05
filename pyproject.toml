@@ -1,0 +1,14 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-learning-labs"
+version = "0.1.0"
+description = "AI Agent 学习实验室：从 API 调用到多智能体编排的 8 周课程代码"
+requires-python = ">=3.9"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["week_0*"]
+exclude = ["venv*", "tests*", "docs*", "examples*"]
