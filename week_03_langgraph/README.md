@@ -10,6 +10,7 @@
 day01_02: LangChain 高级 API → agent_state.py (状态设计) → basic_graph.py (完整图)
                                                                     │
 day05_07 (周末项目): news_agent.py ← search_tools.py + summarizer_node.py
+                     checkpoint_tutorial.py (P0 补强: 状态持久化专题)
 ```
 
 ---
@@ -36,6 +37,32 @@ day05_07 (周末项目): news_agent.py ← search_tools.py + summarizer_node.py
 | `day05_07/search_tools.py` | `web_search` + `fetch_page` 工具 | Mock → Tavily 替换 |
 | `day05_07/summarizer_node.py` | 总结节点 + token 管理 | MapReduce Reduce 阶段 |
 | `day05_07/news_agent.py` | 三节点新闻 Agent | 周末项目 |
+| `day05_07/checkpoint_tutorial.py` | Checkpoint 持久化专题（P0 补强） | `MemorySaver` + `thread_id` + SQLite + time-travel |
+
+---
+
+## Checkpoint 持久化（P0 补强）
+
+> 为什么学：没有 Checkpoint，Agent 每次调用都是"失忆的"；有了它才能做多轮记忆、
+> 断点续聊、人工审批（interrupt）、回放调试。第 6 周的 `content_team_graph.py`
+> 里的人工确认正是基于 Checkpoint 实现的。
+
+```bash
+# 三步掌握（无 API Key 也能跑）
+python day05_07/checkpoint_tutorial.py
+
+# 想体验 SQLite 磁盘持久化（进程重启后记忆不丢失）
+pip install langgraph-checkpoint-sqlite
+```
+
+| 概念 | 说明 | 类比 |
+|------|------|------|
+| `MemorySaver` | 内存持久化，重启丢失 | Redis Session |
+| `thread_id` | 会话标识，隔离不同用户/对话 | HTTP Session ID |
+| `SqliteSaver` | 磁盘持久化，重启不丢 | MySQL 数据表 |
+| `get_state` | 查看某会话当前状态 | 数据库 SELECT |
+| `update_state` | 修改状态后重放 | 数据库 UPDATE + ROLLBACK |
+| `memory.list` | 列出历史 checkpoint | Git log |
 
 ---
 
@@ -56,6 +83,9 @@ python day03_04/basic_graph.py
 python day05_07/search_tools.py        # 先测试工具
 python day05_07/summarizer_node.py     # 再测试总结
 python day05_07/news_agent.py          # 完整运行
+
+# P0 补强: Checkpoint 持久化专题（无需 API Key）
+python day05_07/checkpoint_tutorial.py
 ```
 
 ---
@@ -157,3 +187,6 @@ os.environ["LANGCHAIN_TRACING_V2"] = "true"
 - [ ] 能独立添加新节点到图中
 - [ ] 理解 ToolNode 内部做了什么
 - [ ] 掌握 Agent 调试的核心方法（状态打印、Tool calling 排查、flow tracer）
+- [ ] 能说出 `thread_id` 的作用，以及为什么 Checkpoint 是"记忆"的基础
+- [ ] 能手写 `compile(checkpointer=MemorySaver())` + 带 thread 的 invoke
+- [ ] 会用 `get_state` / `update_state` 做 time-travel 调试

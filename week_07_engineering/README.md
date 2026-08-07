@@ -26,7 +26,7 @@
 ```
 day01_02: langsmith_trace.py → local_logger.py
 day03_04: eval_suite.py
-day05_07: guardrail_node.py → fastapi_server.py
+day05_07: guardrail_node.py → fastapi_server.py → streaming_server.py (P0 补强: SSE 流式)
 ```
 
 ---
@@ -40,6 +40,35 @@ day05_07: guardrail_node.py → fastapi_server.py
 | `day03_04/eval_suite.py` | Agent 评估框架 | LLM-as-Judge |
 | `day05_07/guardrail_node.py` | 安全过滤节点 | 输入/输出安全 |
 | `day05_07/fastapi_server.py` | REST API 服务 | 生产化部署 |
+| `day05_07/streaming_server.py` | SSE 流式 API 服务（P0 补强） | `StreamingResponse` + 打字机效果 |
+
+---
+
+## Streaming 流式 API（P0 补强）
+
+> 为什么学：第 1 周讲了 OpenAI SDK 的流式，但生产环境必须把流式"暴露给前端"。
+> 本文件用 FastAPI 的 `StreamingResponse` 把 Agent 输出变成 SSE（Server-Sent Events），
+> 浏览器用 `EventSource` 一行代码即可消费。
+
+```bash
+# 启动服务（无 API Key 时自动降级为模拟流，照样能看效果）
+python day05_07/streaming_server.py
+# 浏览器打开 http://localhost:8000/ 体验打字机效果
+# 或用 curl 看 SSE 原始报文
+curl -N "http://localhost:8000/chat/stream?message=你好"
+```
+
+| 接口 | 说明 |
+|------|------|
+| `GET /chat/stream` | SSE 流式对话（核心） |
+| `GET /chat/stream-full` | 内部流式，拼装后返回完整 JSON |
+| `GET /chat/langgraph-stream` | LangGraph `stream()` 逐节点输出 |
+
+**前端消费（JS）**：
+```javascript
+const es = new EventSource('/chat/stream?message=你好');
+es.onmessage = (e) => render(JSON.parse(e.data).delta);  // 每次收到一个片段
+```
 
 ---
 
@@ -57,6 +86,10 @@ python day03_04/eval_suite.py
 python day05_07/guardrail_node.py
 pip install fastapi uvicorn
 python day05_07/fastapi_server.py      # 启动 REST API
+
+# P0 补强: SSE 流式 API（打字机效果）
+python day05_07/streaming_server.py
+# 浏览器打开 http://localhost:8000/ 体验
 ```
 
 ---
@@ -77,3 +110,5 @@ python day05_07/fastapi_server.py      # 启动 REST API
 - [ ] 能设计至少 5 个 Agent 评估用例
 - [ ] 理解 Prompt Injection 和输出过滤的基本策略
 - [ ] 能用 FastAPI 把 Agent 封装为 REST API
+- [ ] 能用 `StreamingResponse` + SSE 实现打字机式流式输出
+- [ ] 知道 `text/event-stream` 的格式与 `EventSource` 的消费方式

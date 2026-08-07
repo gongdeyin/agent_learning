@@ -25,12 +25,12 @@ agent-learning-labs/
 ├── .env.example                # API Key 配置模板
 ├── python-crash-course/        # Python 速通对照（Java/JS → Python）
 ├── week_01_api_prompt/         # 第1周：API调用与Prompt控制
-├── week_02_function_calling/   # 第2周：手写Function Calling循环 ⭐地基
-├── week_03_langgraph/          # 第3周：LangGraph与状态机
+├── week_02_function_calling/   # 第2周：手写Function Calling循环 ⭐地基（+MCP协议）
+├── week_03_langgraph/          # 第3周：LangGraph与状态机（+Checkpoint持久化专题）
 ├── week_04_memory/             # 第4周：记忆系统
 ├── week_05_planning_reflection/# 第5周：规划与反思 ⭐分水岭
-├── week_06_multi_agent/        # 第6周：多智能体协作
-├── week_07_engineering/        # 第7周：工程化与追踪
+├── week_06_multi_agent/        # 第6周：多智能体协作（+Manager-Worker分层模式）
+├── week_07_engineering/        # 第7周：工程化与追踪（+SSE流式API）
 └── week_08_capstone/           # 第8周：综合大项目（代码审查Agent）
 ```
 

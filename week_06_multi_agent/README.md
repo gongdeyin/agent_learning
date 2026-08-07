@@ -21,6 +21,9 @@
 └──────────────────┴───────────────────┴───────────────────────┘
 ```
 
+> **第 4 种模式（P1 补强）：Manager-Worker 分层管理** — 领导拆解任务、动态分发给
+> N 个 Worker 并行执行、Supervisor 汇总。生产环境最常见的架构，见 `day05_07/manager_worker.py`。
+
 ---
 
 ## 学习路径
@@ -29,6 +32,7 @@
 day01_02: two_agent_graph.py (双 Agent 基础)
 day03_04: sequential_collab.py → debate_agent.py
 day05_07: content_team/* → content_team_graph.py (周末项目)
+          → manager_worker.py (P1 补强: Manager-Worker 分层模式)
 ```
 
 ---
@@ -45,6 +49,38 @@ day05_07: content_team/* → content_team_graph.py (周末项目)
 | `day05_07/content_team/writer.py` | 作家 Agent | 多风格写作 |
 | `day05_07/content_team/reviewer.py` | 审校 Agent | 质量把关 |
 | `day05_07/content_team_graph.py` | 团队编排 + interrupt | 人工确认 |
+| `day05_07/manager_worker.py` | Manager-Worker 分层模式（P1 补强） | Send API 动态分发 |
+
+---
+
+## Manager-Worker 分层模式（P1 补强）
+
+> 为什么学：团队模式适合"固定流程"，而真实生产任务（如"给我写一份市场报告"）
+> 需要**先拆解、再并行、后汇总**——这正是 Manager-Worker 的分工思想。
+
+```bash
+# 无 API Key 也能跑（模拟 LLM 演示完整流程）
+python day05_07/manager_worker.py
+```
+
+**核心机制 — Send API（动态分发）**：
+
+```python
+from langgraph.types import Send
+
+def route_to_workers(state):        # 条件边函数
+    return [Send("worker", t) for t in state["tasks"]]  # N 个并行分支
+
+workflow.add_conditional_edges("manager", route_to_workers, ["worker"])
+```
+
+| 概念 | 说明 | 类比 |
+|------|------|------|
+| Manager 节点 | 读懂任务 + 拆解子任务 | 项目经理 |
+| `Send(t, arg)` | 把一个子任务发到 worker 节点 | `CompletableFuture.submit()` |
+| Worker 节点 | 并行执行单个子任务 | 业务 Service |
+| Supervisor 节点 | 收敛汇总所有 Worker 结果 | 主线程 join() |
+| 动态数量 | 拆几个任务 = 几个分支 | 线程池按需扩容 |
 
 ---
 
@@ -60,6 +96,9 @@ python day03_04/debate_agent.py
 
 # Day 5-7: 内容团队
 python day05_07/content_team_graph.py
+
+# P1 补强: Manager-Worker 分层模式（无 API Key 可跑）
+python day05_07/manager_worker.py
 ```
 
 ---
@@ -80,3 +119,5 @@ python day05_07/content_team_graph.py
 - [ ] 能解释 interrupt 节点的工作原理
 - [ ] 知道如何控制辩论的轮数 (防止死循环)
 - [ ] 能独立添加一个新 Agent 到内容团队中
+- [ ] 能解释 Manager-Worker 与团队/辩论模式的区别
+- [ ] 会用 `Send` API 实现任务动态分发（拆 N 个任务 = N 个并行分支）
