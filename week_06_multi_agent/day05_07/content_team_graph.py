@@ -1,16 +1,34 @@
 """
 =============================================================================
 文件: content_team_graph.py (周末项目)
-目标: 内容创作团队编排图 — 含 interrupt 人机确认节点
+目标: 内容创作团队编排图 — 含 interrupt 人工确认暂停点 (reviewer 之前)
 学习方式: 把四个 Agent (researcher/analyst/writer/reviewer) 编排为流水线
 =============================================================================
 
 图拓扑 (含 interrupt):
-    START → researcher ⇄ tools → analyst → writer → human_review (interrupt!)
-                                      ↑                    │
-                                      │           (需要修改时回到 writer)
-                                      └────────────────────┘
-                                      (通过) → END
+    START → researcher ⇄ researcher_tools        (有 tool_calls 时 ReAct 循环)
+             │
+             └──(无 tool_calls)──→ analyst → writer → [interrupt] → reviewer
+                                                          ↑            │
+                                                          │ (不通过)    │ (通过)
+                                                          └──── writer ←┘ → END
+
+    // 说明:
+    // 1. interrupt 是 reviewer 之前的暂停点 (interrupt_before=["reviewer"]),
+    //    不是独立节点; researcher 每次只走一条条件边 (互斥路由)。
+    // 2. researcher_tools 执行完必回 researcher (add_edge 第 108 行):
+    //    工具结果作为 ToolMessage 追加进 messages (Reducer 合并),
+    //    researcher 带上下文重跑 = 汇总; 无 tool_calls 才退出循环 → analyst。
+    // mermaid:
+    //   flowchart TD
+    //     START --> researcher
+    //     researcher -->|"有 tool_calls"| researcher_tools
+    //     researcher_tools --> researcher
+    //     researcher -->|"无 tool_calls"| analyst
+    //     analyst --> writer
+    //     writer --> reviewer
+    //     reviewer -->|"不通过"| writer
+    //     reviewer -->|"通过"| END
 
 类比提示:
 - Java: ContentTeamGraph ≈ Spring Integration Flow + Human Task (Camunda BPM)
@@ -20,8 +38,12 @@
 """
 
 import os
-from typing import Literal
+from typing import Annotated, Literal, TypedDict
+from dotenv import load_dotenv
+load_dotenv()  # 自动加载项目根目录 .env, 无需手动 export DEEPSEEK_API_KEY
+
 from langgraph.graph import StateGraph, END
+from langgraph.graph.message import add_messages
 from langgraph.prebuilt import ToolNode
 from langgraph.checkpoint.memory import MemorySaver
 from langchain_core.messages import HumanMessage, AIMessage
@@ -82,13 +104,28 @@ def should_revise(state: dict) -> Literal["writer", "end"]:
 # 3. 构建编排图
 # -----------------------------------------------------------
 
+class ContentState(TypedDict):
+    """内容团队工作流状态。
+
+    messages 用 add_messages reducer 追加合并 —— 关键!
+    默认 dict 的 reducer 是"覆盖"，ToolMessage 会覆盖掉
+    前面带 tool_calls 的 AIMessage，导致 ReAct 循环消息链断裂
+    (DeepSeek 严格校验会报 400，OpenAI 宽容不报错)。
+    """
+    messages: Annotated[list, add_messages]
+    review_approved: bool
+    revision_count: int
+    review_feedback: str
+    max_revisions: int
+
+
 def build_content_team_graph(enable_human_review: bool = True):
     """构建内容创作团队图。
     
     Args:
         enable_human_review: 是否在 reviewer 后启用人工确认
     """
-    workflow = StateGraph(dict)
+    workflow = StateGraph(ContentState)
     
     # 注册节点
     workflow.add_node("researcher", researcher_fn)
@@ -183,7 +220,7 @@ def run_content_team(topic: str, enable_review: bool = False):
 
 if __name__ == "__main__":
     # 全自动模式演示
-    run_content_team("2026年AI Agent的发展趋势", enable_review=False)
+    run_content_team("2026年AI Agent的发展趋势", enable_review=True)
     
     print("\n" + "#" * 70)
     print("# 带人工确认模式说明")

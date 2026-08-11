@@ -51,9 +51,16 @@ def get_weather(city: str) -> str:
 
 @mcp.tool()
 def calculate(expr: str) -> str:
-    """计算数学表达式（用安全的 ast 解析，禁止 eval）"""
+    """计算数学表达式（仅允许数字与运算符，禁止任意代码执行）"""
     import ast
-    return f"{expr} = {ast.literal_eval(expr)}"
+    # 白名单：只放行数字常量和算术运算符节点，杜绝任意代码执行
+    allowed = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant,
+               ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)
+    tree = ast.parse(expr, mode="eval")
+    for node in ast.walk(tree):
+        if not isinstance(node, allowed):
+            raise ValueError(f"不允许的表达式: {expr}")
+    return f"{expr} = {eval(compile(tree, '<expr>', 'eval'), {'__builtins__': {}}, {})}"
 
 @mcp.tool()
 def get_time() -> str:
@@ -82,9 +89,15 @@ def run_server():
 
     @mcp.tool()
     def calculate(expr: str) -> str:
-        """计算数学表达式"""
+        """计算数学表达式（仅允许数字与运算符，禁止任意代码执行）"""
         import ast
-        return f"{expr} = {ast.literal_eval(expr)}"
+        allowed = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant,
+                   ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)
+        tree = ast.parse(expr, mode="eval")
+        for node in ast.walk(tree):
+            if not isinstance(node, allowed):
+                raise ValueError(f"不允许的表达式: {expr}")
+        return f"{expr} = {eval(compile(tree, '<expr>', 'eval'), {'__builtins__': {}}, {})}"
 
     @mcp.tool()
     def get_time() -> str:
@@ -132,8 +145,8 @@ async def run_client():
                 if content.type == "text":
                     print(f"  → {content.text}")
 
-            print("\n[调用工具] calculate(expr='[1,2,3][1]'):")
-            result = await session.call_tool("calculate", {"expr": "[1,2,3][1]"})
+            print("\n[调用工具] calculate(expr='(2 + 3) * 4'):")
+            result = await session.call_tool("calculate", {"expr": "(2 + 3) * 4"})
             for content in result.content:
                 if content.type == "text":
                     print(f"  → {content.text}")

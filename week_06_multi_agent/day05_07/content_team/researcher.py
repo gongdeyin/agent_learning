@@ -70,9 +70,12 @@ class ResearcherAgent:
 5. 用中文"""
 
     def __init__(self):
+        # DeepSeek 兼容 OpenAI API 格式，无需换包；researcher 需要 tool calling，
+        # 必须用 deepseek-chat (deepseek-reasoner 不支持工具调用)
         self.llm = ChatOpenAI(
-            model="gpt-4o-mini", temperature=0,
-            api_key=os.getenv("OPENAI_API_KEY"),
+            base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+            model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"), temperature=0,
+            api_key=os.getenv("DEEPSEEK_API_KEY"),
         )
         self.tools = [web_search, fetch_article]
         self.llm_with_tools = self.llm.bind_tools(self.tools)

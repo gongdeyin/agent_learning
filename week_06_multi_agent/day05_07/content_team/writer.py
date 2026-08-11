@@ -44,10 +44,12 @@ class WriterAgent:
 语言: 中文"""
 
     def __init__(self):
+        # DeepSeek 兼容 OpenAI API 格式，无需换包
         self.llm = ChatOpenAI(
-            model="gpt-4o-mini",
+            base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+            model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
             temperature=0.7,  # 创意写作需要更高温度
-            api_key=os.getenv("OPENAI_API_KEY"),
+            api_key=os.getenv("DEEPSEEK_API_KEY"),
         )
 
     @property

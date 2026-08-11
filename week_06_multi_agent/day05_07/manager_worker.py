@@ -4,8 +4,31 @@
 目标: 掌握"领导-员工"式的多 Agent 协作 —— 这是生产环境最常见的
       多 Agent 架构（对比: day03_04 的辩论是"平级对抗"，本文件是"上下级分工"）
 
-图拓扑:
+图拓扑 (不带审核):
     START → manager(拆解任务) → Send*N → workers(并行执行) → supervisor(汇总) → END
+
+图拓扑 (含 interrupt 人工审批):
+    START → manager(拆解任务) → [interrupt] → Send*N → workers(并行) → supervisor → END
+             │                                  │
+             │ (驳回: 重新拆解)                  │ (通过: 继续执行)
+             └────────── manager ←──────────────┘
+
+    // 说明:
+    // 1. interrupt 是 manager 之后的暂停点 (加 checkpointer + interrupt_before),
+    //    不是独立节点; 人工审批拆解结果, 通过才 Send 分发。
+    // 2. 驳回时用同一 thread_id 调 invoke(None, config) 续跑 → 回到 manager
+    //    重新拆解 (checkpoint 保证状态不丢)。
+    // 3. workers 是 Send 动态分裂出的 N 个并行分支, 各自独立 state,
+    //    结果经 operator.add Reducer 合并进全局 results, 再收敛到 supervisor。
+    // mermaid:
+    //   flowchart TD
+    //     START --> manager
+    //     manager -->|"分发 Send*N"| workers
+    //     workers -->|"Reducer 合并"| supervisor
+    //     supervisor --> END
+    //     manager -.->|"人工审批"| interrupt
+    //     interrupt -->|"驳回"| manager
+    //     interrupt -->|"通过"| workers
 
 学习方式:
     Part 1: 核心概念 + 与现有三种模式对比
@@ -30,17 +53,22 @@ import os
 import operator
 from typing import TypedDict, Annotated
 
+from dotenv import load_dotenv
+load_dotenv()  # 自动加载项目根目录 .env, 无需手动 export
+
 from langgraph.graph import StateGraph, START, END
 # 新版 langgraph: Send 从 langgraph.types 导入 (旧版是 langgraph.constants)
 from langgraph.types import Send
 
 # 可选: 真实 LLM 接入 (未配置 Key 时自动降级为模拟)
+# DeepSeek 兼容 OpenAI API 格式, 只需改 base_url, 无需换包
 try:
     from langchain_openai import ChatOpenAI
     LLM = ChatOpenAI(
-        model=os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
-        api_key=os.getenv("OPENAI_API_KEY"),
-    ) if os.getenv("OPENAI_API_KEY") else None
+        base_url=os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com"),
+        model=os.getenv("DEEPSEEK_MODEL", "deepseek-chat"),
+        api_key=os.getenv("DEEPSEEK_API_KEY"),
+    ) if os.getenv("DEEPSEEK_API_KEY") else None
 except Exception:
     LLM = None
 
